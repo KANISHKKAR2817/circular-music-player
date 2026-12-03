@@ -4,11 +4,11 @@ import {
   ListMusic,
   History,
   Zap,
-  HelpCircle,
-  BarChart2,
-  Bookmark,
+  BookOpen,
+  BarChart3,
+  Heart,
   Layers,
-  ArrowRightLeft
+  Keyboard
 } from 'lucide-react';
 import { ActiveTab, QueueState } from '../types';
 
@@ -30,111 +30,186 @@ export const Sidebar: React.FC<SidebarProps> = ({
   priorityCount
 }) => {
   const navItems = [
-    { id: 'player' as ActiveTab, label: 'Music Player', icon: Music, badge: null },
-    { id: 'playlist' as ActiveTab, label: 'Circular Queue', icon: ListMusic, badge: `${queueState.size}/${queueState.capacity}` },
-    { id: 'history' as ActiveTab, label: 'Recently Played', icon: History, badge: stackCount > 0 ? `${stackCount}` : null },
-    { id: 'priority' as ActiveTab, label: 'Priority Queue', icon: Zap, badge: priorityCount > 0 ? `${priorityCount}` : null },
-    { id: 'dsa' as ActiveTab, label: 'DSA Dashboard', icon: BarChart2, badge: 'O(1)' },
-    { id: 'guide' as ActiveTab, label: 'How CQ Works', icon: HelpCircle, badge: 'VIVA' }
+    { id: 'player' as ActiveTab, label: 'Player & Ring', icon: Music, badge: null },
+    { id: 'playlist' as ActiveTab, label: 'Queue Tracks', icon: ListMusic, badge: `${queueState.size}/${queueState.capacity}` },
+    { id: 'history' as ActiveTab, label: 'History Stack', icon: History, badge: stackCount > 0 ? `${stackCount}` : null },
+    { id: 'priority' as ActiveTab, label: 'Priority Next', icon: Zap, badge: priorityCount > 0 ? `${priorityCount}` : null },
+    { id: 'dsa' as ActiveTab, label: 'DSA Metrics', icon: BarChart3, badge: 'O(1)' },
+    { id: 'guide' as ActiveTab, label: 'How It Works', icon: BookOpen, badge: null }
   ];
 
+  const fillPct = queueState.capacity > 0 ? Math.round((queueState.size / queueState.capacity) * 100) : 0;
+  const statusLabel =
+    queueState.size === queueState.capacity
+      ? 'FULL'
+      : queueState.size === 0
+      ? 'EMPTY'
+      : 'ACTIVE';
+
+  const statusClasses =
+    queueState.size === queueState.capacity
+      ? 'text-amber-300 bg-amber-500/10 border-amber-500/25'
+      : queueState.size === 0
+      ? 'text-slate-400 bg-white/[0.04] border-white/[0.08]'
+      : 'text-emerald-300 bg-emerald-500/10 border-emerald-500/25';
+
   return (
-    <aside className="w-full lg:w-64 glass-panel border-r border-slate-800/80 flex flex-col justify-between p-4 shrink-0">
-      <div className="space-y-6">
+    <>
+      {/* Mobile / Tablet Horizontal Pill Navigation */}
+      <nav className="lg:hidden flex items-center gap-2 overflow-x-auto no-scrollbar pb-1" aria-label="Primary navigation">
+        {navItems.map(item => {
+          const Icon = item.icon;
+          const isActive = activeTab === item.id;
+          return (
+            <button
+              key={item.id}
+              onClick={() => setActiveTab(item.id)}
+              className={`shrink-0 inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border ${
+                isActive
+                  ? 'bg-cyan-500/15 text-cyan-300 border-cyan-400/35'
+                  : 'bg-slate-900/70 text-slate-400 border-white/[0.07] hover:text-slate-200'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{item.label}</span>
+              {item.badge && (
+                <span className="px-1.5 py-0.5 text-[10px] font-mono rounded-md bg-white/[0.07]">
+                  {item.badge}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </nav>
 
-        {/* Navigation Heading */}
-        <div>
-          <h2 className="px-3 text-[11px] font-bold tracking-wider text-slate-400 uppercase font-mono">
-            Navigation
-          </h2>
-          <nav className="mt-2 space-y-1">
-            {navItems.map(item => {
-              const Icon = item.icon;
-              const isActive = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-cyan-500/15 text-cyan-400 border border-cyan-500/30 shadow-md shadow-cyan-500/5'
-                      : 'text-slate-400 hover:text-slate-200 hover:bg-slate-800/60'
-                  }`}
-                >
-                  <div className="flex items-center space-x-3">
-                    <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
-                    <span>{item.label}</span>
-                  </div>
-                  {item.badge && (
-                    <span
-                      className={`px-2 py-0.5 text-[10px] font-mono rounded-full ${
-                        isActive
-                          ? 'bg-cyan-400/20 text-cyan-300'
-                          : 'bg-slate-800 text-slate-400'
-                      }`}
-                    >
-                      {item.badge}
+      {/* Desktop Studio Rail */}
+      <aside className="hidden lg:flex w-64 shrink-0 flex-col justify-between studio-panel rounded-3xl p-4 self-start sticky top-[84px]">
+        <div className="space-y-6">
+          {/* Navigation Section */}
+          <div>
+            <p className="px-3 text-[10px] font-mono font-semibold tracking-widest text-slate-500 uppercase">
+              Workspace
+            </p>
+            <nav className="mt-2.5 space-y-1" aria-label="Workspace navigation">
+              {navItems.map(item => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
+                      isActive
+                        ? 'bg-cyan-500/12 text-cyan-300 border border-cyan-400/25 shadow-sm'
+                        : 'text-slate-400 border border-transparent hover:text-slate-100 hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon className={`w-4 h-4 ${isActive ? 'text-cyan-400' : 'text-slate-400'}`} />
+                      <span>{item.label}</span>
                     </span>
-                  )}
-                </button>
-              );
-            })}
-          </nav>
-        </div>
-
-        {/* Live Queue Pointer Visualizer Box */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 font-mono flex items-center gap-1.5">
-              <Layers className="w-3.5 h-3.5 text-cyan-400" />
-              QUEUE STATE
-            </span>
-            <span className="text-[10px] font-mono text-emerald-400 font-bold">
-              {queueState.size === queueState.capacity ? 'FULL' : queueState.size === 0 ? 'EMPTY' : 'ACTIVE'}
-            </span>
+                    {item.badge && (
+                      <span
+                        className={`px-2 py-0.5 text-[10px] font-mono rounded-full ${
+                          isActive
+                            ? 'bg-cyan-400/20 text-cyan-200'
+                            : 'bg-white/[0.05] text-slate-400'
+                        }`}
+                      >
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
           </div>
 
-          <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-            <div className="p-2 rounded-xl bg-slate-950/80 border border-cyan-500/30 flex flex-col items-center">
-              <span className="text-[10px] text-cyan-400 font-bold">FRONT</span>
-              <span className="text-sm font-extrabold text-cyan-300">
-                {queueState.front === -1 ? 'N/A' : queueState.front}
+          {/* Live Queue Pointer Telemetry */}
+          <div className="studio-subpanel rounded-2xl p-3.5 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-[11px] font-mono font-semibold text-slate-300 flex items-center gap-1.5">
+                <Layers className="w-3.5 h-3.5 text-cyan-400" />
+                POINTERS
+              </span>
+              <span className={`px-2 py-0.5 text-[10px] font-mono font-semibold rounded-full border ${statusClasses}`}>
+                {statusLabel}
               </span>
             </div>
-            <div className="p-2 rounded-xl bg-slate-950/80 border border-pink-500/30 flex flex-col items-center">
-              <span className="text-[10px] text-pink-400 font-bold">REAR</span>
-              <span className="text-sm font-extrabold text-pink-300">
-                {queueState.rear === -1 ? 'N/A' : queueState.rear}
+
+            <div className="grid grid-cols-2 gap-2 font-mono">
+              <div className="p-2.5 rounded-xl bg-cyan-500/[0.06] border border-cyan-500/25 flex flex-col items-center">
+                <span className="text-[9px] text-cyan-400 font-semibold tracking-wider">FRONT</span>
+                <span className="text-base font-bold text-cyan-200 mt-0.5">
+                  {queueState.front === -1 ? '—' : queueState.front}
+                </span>
+              </div>
+              <div className="p-2.5 rounded-xl bg-rose-500/[0.06] border border-rose-500/25 flex flex-col items-center">
+                <span className="text-[9px] text-rose-400 font-semibold tracking-wider">REAR</span>
+                <span className="text-base font-bold text-rose-200 mt-0.5">
+                  {queueState.rear === -1 ? '—' : queueState.rear}
+                </span>
+              </div>
+            </div>
+
+            {/* Buffer Capacity Bar */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-mono text-slate-400">
+                <span>Buffer Load</span>
+                <span className="text-slate-200 font-semibold">
+                  {queueState.size}/{queueState.capacity} ({fillPct}%)
+                </span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-slate-800/90 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-cyan-400 to-indigo-400 transition-all duration-300"
+                  style={{ width: `${fillPct}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="px-2.5 py-2 rounded-xl bg-black/30 border border-white/[0.05] text-[10px] font-mono text-cyan-300/90 text-center">
+              next = (idx + 1) % {queueState.capacity}
+            </div>
+          </div>
+
+          {/* Favorites & Shortcuts Summary */}
+          <div className="px-2 space-y-2.5">
+            <div className="flex items-center justify-between text-xs text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <Heart className="w-3.5 h-3.5 text-rose-400" />
+                Saved Favorites
               </span>
+              <span className="font-mono font-semibold text-slate-200">{favoriteCount}</span>
             </div>
-            <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col items-center">
-              <span className="text-[10px] text-slate-400">SIZE</span>
-              <span className="text-sm font-extrabold text-slate-200">{queueState.size}</span>
-            </div>
-            <div className="p-2 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col items-center">
-              <span className="text-[10px] text-slate-400">CAPACITY</span>
-              <span className="text-sm font-extrabold text-slate-200">{queueState.capacity}</span>
+
+            <div className="pt-2.5 border-t border-white/[0.06] space-y-1.5">
+              <div className="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-slate-500">
+                <Keyboard className="w-3 h-3" />
+                <span>Shortcuts</span>
+              </div>
+              <div className="grid grid-cols-2 gap-1.5 text-[10px] font-mono text-slate-400">
+                <div className="flex items-center justify-between bg-white/[0.03] px-2 py-1 rounded-lg">
+                  <span>Play</span>
+                  <kbd className="text-slate-200">Space</kbd>
+                </div>
+                <div className="flex items-center justify-between bg-white/[0.03] px-2 py-1 rounded-lg">
+                  <span>Step</span>
+                  <kbd className="text-slate-200">← / →</kbd>
+                </div>
+                <div className="flex items-center justify-between bg-white/[0.03] px-2 py-1 rounded-lg">
+                  <span>Memory</span>
+                  <kbd className="text-slate-200">D</kbd>
+                </div>
+                <div className="flex items-center justify-between bg-white/[0.03] px-2 py-1 rounded-lg">
+                  <span>Viva</span>
+                  <kbd className="text-slate-200">P</kbd>
+                </div>
+              </div>
             </div>
           </div>
-
-          {/* Formula Peek */}
-          <div className="p-2 rounded-xl bg-cyan-950/30 border border-cyan-800/40 text-[10px] font-mono text-cyan-300 text-center">
-            <code>next = (idx + 1) % {queueState.capacity}</code>
-          </div>
         </div>
-
-      </div>
-
-      {/* College Project Credit Footer */}
-      <div className="mt-6 pt-4 border-t border-slate-800/80 text-[11px] text-slate-500 space-y-1">
-        <div className="flex items-center space-x-1.5 font-bold text-slate-400">
-          <ArrowRightLeft className="w-3.5 h-3.5 text-cyan-400" />
-          <span>DSA Review Project</span>
-        </div>
-        <p className="text-[10px] text-slate-400">
-          Circular Queue • Stack • Priority Queue • Hash Map
-        </p>
-      </div>
-    </aside>
+      </aside>
+    </>
   );
 };

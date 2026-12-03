@@ -1,97 +1,112 @@
 import React from 'react';
-import { Cpu, Zap, Layers, Hash, Sparkles } from 'lucide-react';
+import { Cpu, Zap, Layers, Hash, Gauge } from 'lucide-react';
 
 export const ComplexityPanel: React.FC = () => {
-  return (
-    <div className="w-full glass-panel rounded-3xl p-6 border border-slate-800/80 space-y-4">
+  const structures = [
+    {
+      title: 'Circular Queue',
+      badge: 'O(1)',
+      accent: 'text-cyan-300',
+      badgeClass: 'bg-cyan-500/10 text-cyan-300 border-cyan-500/25',
+      icon: Cpu,
+      rows: [
+        ['Enqueue / Dequeue', 'O(1)'],
+        ['Next / Previous', 'O(1)'],
+        ['Peek Front', 'O(1)']
+      ],
+      footerLabel: 'Space',
+      footerValue: 'O(N) Fixed'
+    },
+    {
+      title: 'History Stack',
+      badge: 'O(1)',
+      accent: 'text-violet-300',
+      badgeClass: 'bg-violet-500/10 text-violet-300 border-violet-500/25',
+      icon: Layers,
+      rows: [
+        ['Push Track', 'O(1)'],
+        ['Pop Top', 'O(1)'],
+        ['Peek Top', 'O(1)']
+      ],
+      footerLabel: 'Space',
+      footerValue: 'O(M) LIFO'
+    },
+    {
+      title: 'Priority Queue',
+      badge: 'O(log N)',
+      accent: 'text-amber-300',
+      badgeClass: 'bg-amber-500/10 text-amber-300 border-amber-500/25',
+      icon: Zap,
+      rows: [
+        ['Insert Priority', 'O(N) / log N'],
+        ['Dequeue Max', 'O(1)'],
+        ['Peek Next', 'O(1)']
+      ],
+      footerLabel: 'Space',
+      footerValue: 'O(K) Queue'
+    },
+    {
+      title: 'Hash Map Search',
+      badge: 'O(1) avg',
+      accent: 'text-emerald-300',
+      badgeClass: 'bg-emerald-500/10 text-emerald-300 border-emerald-500/25',
+      icon: Hash,
+      rows: [
+        ['Key Lookup', 'O(1) avg'],
+        ['Insert Index', 'O(1)'],
+        ['Collision Worst', 'O(N)']
+      ],
+      footerLabel: 'Buckets',
+      footerValue: '31 Slots'
+    }
+  ];
 
-      <div className="flex items-center space-x-3 pb-3 border-b border-slate-800">
-        <div className="p-2 rounded-xl bg-cyan-950 text-cyan-400">
-          <Sparkles className="w-4 h-4" />
+  return (
+    <section className="w-full studio-panel rounded-3xl p-6 space-y-4">
+      <div className="flex items-center gap-3 pb-3 border-b border-white/[0.07]">
+        <div className="p-2 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-cyan-300">
+          <Gauge className="w-4 h-4" />
         </div>
         <div>
-          <h3 className="text-sm font-extrabold text-slate-100 uppercase tracking-wider">
-            ALGORITHM TIME & SPACE COMPLEXITY
+          <h3 className="font-display text-sm font-bold text-slate-100">
+            Time &amp; Space Complexity Matrix
           </h3>
-          <p className="text-xs text-slate-400 font-mono">
-            College Presentation Viva Reference Matrix
+          <p className="text-xs text-slate-400">
+            Asymptotic guarantees across all active data structures
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs font-mono">
-
-        {/* Circular Queue */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between font-bold text-cyan-400">
-            <span className="flex items-center space-x-1.5">
-              <Cpu className="w-3.5 h-3.5" />
-              <span>CIRCULAR QUEUE</span>
-            </span>
-            <span className="text-emerald-400">O(1)</span>
-          </div>
-          <div className="space-y-1 text-slate-300">
-            <div className="flex justify-between"><span>Enqueue:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Dequeue:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Next / Prev:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Peek:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-1 text-[10px] text-slate-400"><span>Space:</span><span className="text-cyan-300">O(N) Fixed</span></div>
-          </div>
-        </div>
-
-        {/* Stack */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between font-bold text-violet-400">
-            <span className="flex items-center space-x-1.5">
-              <Layers className="w-3.5 h-3.5" />
-              <span>STACK</span>
-            </span>
-            <span className="text-emerald-400">O(1)</span>
-          </div>
-          <div className="space-y-1 text-slate-300">
-            <div className="flex justify-between"><span>Push:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Pop:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Peek:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-1 text-[10px] text-slate-400"><span>Space:</span><span className="text-violet-300">O(M) History</span></div>
-          </div>
-        </div>
-
-        {/* Priority Queue */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between font-bold text-amber-400">
-            <span className="flex items-center space-x-1.5">
-              <Zap className="w-3.5 h-3.5" />
-              <span>PRIORITY QUEUE</span>
-            </span>
-            <span className="text-amber-300">O(log N)</span>
-          </div>
-          <div className="space-y-1 text-slate-300">
-            <div className="flex justify-between"><span>Insert:</span><span className="text-amber-400 font-bold">O(log N)</span></div>
-            <div className="flex justify-between"><span>Remove Max:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Peek Top:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-1 text-[10px] text-slate-400"><span>Space:</span><span className="text-amber-300">O(K) Priority</span></div>
-          </div>
-        </div>
-
-        {/* Hash Map */}
-        <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-slate-800 space-y-2">
-          <div className="flex items-center justify-between font-bold text-cyan-400">
-            <span className="flex items-center space-x-1.5">
-              <Hash className="w-3.5 h-3.5" />
-              <span>HASH MAP</span>
-            </span>
-            <span className="text-emerald-400">O(1) Avg</span>
-          </div>
-          <div className="space-y-1 text-slate-300">
-            <div className="flex justify-between"><span>Hash Lookup:</span><span className="text-emerald-400 font-bold">O(1) Avg</span></div>
-            <div className="flex justify-between"><span>Insert Song:</span><span className="text-emerald-400 font-bold">O(1)</span></div>
-            <div className="flex justify-between"><span>Worst Case:</span><span className="text-slate-400">O(N) Collision</span></div>
-            <div className="flex justify-between border-t border-slate-800 pt-1 text-[10px] text-slate-400"><span>Hash Buckets:</span><span className="text-cyan-300">31 Buckets</span></div>
-          </div>
-        </div>
-
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs font-mono">
+        {structures.map(item => {
+          const Icon = item.icon;
+          return (
+            <div key={item.title} className="studio-subpanel rounded-2xl p-3.5 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className={`inline-flex items-center gap-1.5 font-semibold ${item.accent}`}>
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{item.title}</span>
+                </span>
+                <span className={`px-2 py-0.5 text-[10px] font-semibold rounded-full border ${item.badgeClass}`}>
+                  {item.badge}
+                </span>
+              </div>
+              <div className="space-y-1 text-[11px] text-slate-300">
+                {item.rows.map(([op, cost]) => (
+                  <div key={op} className="flex justify-between">
+                    <span className="text-slate-400">{op}</span>
+                    <span className="text-slate-100 font-semibold">{cost}</span>
+                  </div>
+                ))}
+                <div className="flex justify-between pt-1.5 border-t border-white/[0.06] text-[10px] text-slate-400">
+                  <span>{item.footerLabel}</span>
+                  <span className={item.accent}>{item.footerValue}</span>
+                </div>
+              </div>
+            </div>
+          );
+        })}
       </div>
-
-    </div>
+    </section>
   );
 };

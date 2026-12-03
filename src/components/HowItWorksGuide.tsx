@@ -1,5 +1,5 @@
 import React from 'react';
-import { HelpCircle, ArrowRight, RotateCw, Play, Sparkles, CheckCircle2 } from 'lucide-react';
+import { BookOpen, ArrowRight, RotateCw, Sparkles, CheckCircle2 } from 'lucide-react';
 
 interface HowItWorksGuideProps {
   onRunDemoFlow: () => void;
@@ -7,101 +7,99 @@ interface HowItWorksGuideProps {
 
 export const HowItWorksGuide: React.FC<HowItWorksGuideProps> = ({ onRunDemoFlow }) => {
   return (
-    <div className="w-full glass-panel rounded-3xl p-6 border border-slate-800/80 space-y-6">
-
+    <section className="w-full studio-panel rounded-3xl p-6 space-y-6">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-slate-800">
-        <div className="flex items-center space-x-3">
-          <div className="p-2.5 rounded-xl bg-cyan-950/80 border border-cyan-800/60 text-cyan-400">
-            <HelpCircle className="w-5 h-5" />
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-4 border-b border-white/[0.07]">
+        <div className="flex items-center gap-3">
+          <div className="p-2.5 rounded-xl bg-cyan-500/10 border border-cyan-500/25 text-cyan-300">
+            <BookOpen className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-extrabold text-slate-100">
-              HOW CIRCULAR QUEUE WORKS — EDUCATIONAL GUIDE
+            <h3 className="font-display text-base font-bold text-slate-100">
+              How Circular Queue Works
             </h3>
-            <p className="text-xs text-slate-400 font-mono">
-              College Project Review & Viva Concepts
+            <p className="text-xs text-slate-400">
+              Visual intuition &amp; walkthrough for Viva review
             </p>
           </div>
         </div>
 
         <button
           onClick={onRunDemoFlow}
-          className="flex items-center space-x-2 px-4 py-2.5 rounded-2xl font-bold text-xs bg-gradient-to-r from-amber-500 to-orange-500 text-black shadow-lg shadow-amber-500/20 hover:scale-105 transition-all"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold text-xs bg-amber-400 hover:bg-amber-300 text-slate-950 shadow-lg shadow-amber-500/20 transition-all"
         >
-          <Sparkles className="w-4 h-4 fill-black" />
-          <span>RUN VIVA DEMO FLOW</span>
+          <Sparkles className="w-4 h-4" />
+          <span>Run Viva Demo Flow</span>
         </button>
       </div>
 
-      {/* Linear vs Circular Queue Comparison */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-mono">
-
-        {/* Linear Queue */}
-        <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3">
-          <div className="flex items-center justify-between font-bold text-rose-400">
-            <span>LINEAR QUEUE (Standard Array)</span>
-            <span className="text-slate-500 text-[10px]">No Wraparound</span>
+      {/* Linear vs Circular Comparison */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <div className="studio-subpanel rounded-2xl p-4 space-y-3">
+          <div className="flex items-center justify-between font-mono">
+            <span className="font-bold text-rose-300">Linear Queue (Standard Array)</span>
+            <span className="text-slate-500 text-[10px]">No Wrap-around</span>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-900 border border-slate-800 flex items-center justify-center space-x-2 text-slate-400">
-            <span className="p-1.5 bg-slate-800 rounded">Song A</span>
-            <ArrowRight className="w-3 h-3 text-slate-600" />
-            <span className="p-1.5 bg-slate-800 rounded">Song B</span>
-            <ArrowRight className="w-3 h-3 text-slate-600" />
-            <span className="p-1.5 bg-slate-800 rounded">Song C</span>
-            <ArrowRight className="w-3 h-3 text-slate-600" />
-            <span className="p-1.5 bg-rose-950 text-rose-400 border border-rose-800 rounded">END</span>
+          <div className="p-3 rounded-xl bg-black/40 border border-white/[0.05] flex items-center justify-center gap-2 font-mono text-slate-400 overflow-x-auto">
+            <span className="px-2 py-1 bg-slate-800 rounded">Track A</span>
+            <ArrowRight className="w-3 h-3 text-slate-600 shrink-0" />
+            <span className="px-2 py-1 bg-slate-800 rounded">Track B</span>
+            <ArrowRight className="w-3 h-3 text-slate-600 shrink-0" />
+            <span className="px-2 py-1 bg-slate-800 rounded">Track C</span>
+            <ArrowRight className="w-3 h-3 text-slate-600 shrink-0" />
+            <span className="px-2 py-1 bg-rose-500/15 text-rose-300 border border-rose-500/30 rounded">HALT</span>
           </div>
 
-          <p className="text-[11px] text-slate-400 font-sans leading-relaxed">
-            In a standard Linear Queue, once the pointer reaches the end of the array, playback stops or requires shifting all elements. Space at the front of the array is wasted after dequeue.
+          <p className="text-slate-400 leading-relaxed">
+            Once the rear reaches the end of a linear array, freed slots at the front stay unusable unless every element is shifted in <code className="font-mono text-slate-300">O(N)</code> time.
           </p>
         </div>
 
-        {/* Circular Queue */}
-        <div className="p-4 rounded-2xl bg-cyan-950/30 border border-cyan-500/40 space-y-3">
-          <div className="flex items-center justify-between font-bold text-cyan-300">
-            <span>CIRCULAR QUEUE (Smart Music Player)</span>
-            <span className="text-emerald-400 text-[10px]">Continuous Loop</span>
+        <div className="rounded-2xl p-4 bg-cyan-500/[0.06] border border-cyan-500/25 space-y-3">
+          <div className="flex items-center justify-between font-mono">
+            <span className="font-bold text-cyan-300">Circular Queue (Ring Buffer)</span>
+            <span className="text-emerald-300 text-[10px]">Continuous Loop</span>
           </div>
 
-          <div className="p-3 rounded-xl bg-slate-900 border border-cyan-800/60 flex items-center justify-center space-x-2 text-cyan-300 font-bold">
-            <span className="p-1.5 bg-cyan-950 border border-cyan-700 rounded">Song A</span>
-            <ArrowRight className="w-3 h-3 text-cyan-400" />
-            <span className="p-1.5 bg-cyan-950 border border-cyan-700 rounded">Song B</span>
-            <ArrowRight className="w-3 h-3 text-cyan-400" />
-            <span className="p-1.5 bg-cyan-950 border border-cyan-700 rounded">Song C</span>
-            <RotateCw className="w-4 h-4 text-emerald-400 animate-spin-slow ml-1" />
+          <div className="p-3 rounded-xl bg-black/40 border border-cyan-500/20 flex items-center justify-center gap-2 font-mono text-cyan-200 overflow-x-auto">
+            <span className="px-2 py-1 bg-cyan-500/15 border border-cyan-500/30 rounded">Track A</span>
+            <ArrowRight className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span className="px-2 py-1 bg-cyan-500/15 border border-cyan-500/30 rounded">Track B</span>
+            <ArrowRight className="w-3 h-3 text-cyan-400 shrink-0" />
+            <span className="px-2 py-1 bg-cyan-500/15 border border-cyan-500/30 rounded">Track C</span>
+            <RotateCw className="w-4 h-4 text-emerald-400 shrink-0 ml-1" />
           </div>
 
-          <p className="text-[11px] text-slate-300 font-sans leading-relaxed">
-            In a Circular Queue, the last element links directly back to the first element using modulo arithmetic <code className="text-cyan-300 font-mono">(curr + 1) % capacity</code>. Playback is infinite and space is reused efficiently!
+          <p className="text-slate-300 leading-relaxed">
+            The final slot wraps back to index <code className="font-mono text-cyan-300">0</code> via{' '}
+            <code className="font-mono text-cyan-300">(curr + 1) % capacity</code>. Memory is reused in constant <code className="font-mono text-emerald-300">O(1)</code> time.
           </p>
         </div>
-
       </div>
 
-      {/* College Project Viva Demonstration Steps */}
-      <div className="p-4 rounded-2xl bg-slate-950 border border-slate-800 space-y-3 font-mono">
-        <h4 className="text-xs font-bold text-cyan-400 uppercase tracking-wider flex items-center space-x-2">
-          <CheckCircle2 className="w-4 h-4 text-cyan-400" />
-          <span>COLLEGE VIVA DEMO FLOW SEQUENCE</span>
+      {/* Demo Sequence */}
+      <div className="studio-subpanel rounded-2xl p-4 space-y-3">
+        <h4 className="text-xs font-mono font-bold text-cyan-300 flex items-center gap-2">
+          <CheckCircle2 className="w-4 h-4" />
+          <span>VIVA DEMONSTRATION SEQUENCE</span>
         </h4>
 
-        <ol className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-          <li className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-            <span className="text-cyan-400 font-bold">STEP 1:</span> Enqueue songs into circular queue positions 0, 1, 2...
+        <ol className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+          <li className="p-3 rounded-xl bg-black/30 border border-white/[0.06] text-slate-300">
+            <span className="font-mono text-cyan-300 font-bold block mb-1">01 · Enqueue</span>
+            Insert tracks into contiguous slots while observing <code className="font-mono text-rose-300">REAR</code> advance.
           </li>
-          <li className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-            <span className="text-cyan-400 font-bold">STEP 2:</span> Play song and click NEXT to increment FRONT pointer.
+          <li className="p-3 rounded-xl bg-black/30 border border-white/[0.06] text-slate-300">
+            <span className="font-mono text-cyan-300 font-bold block mb-1">02 · Traverse</span>
+            Step through slots with <code className="font-mono text-cyan-300">Next</code> and inspect live modulo arithmetic.
           </li>
-          <li className="p-2.5 rounded-xl bg-slate-900 border border-slate-800 text-slate-300">
-            <span className="text-emerald-400 font-bold">STEP 3:</span> Reach last song index and click NEXT to demonstrate <span className="text-cyan-300 font-bold">WRAP-AROUND → INDEX 0</span>.
+          <li className="p-3 rounded-xl bg-black/30 border border-white/[0.06] text-slate-300">
+            <span className="font-mono text-emerald-300 font-bold block mb-1">03 · Wrap-Around</span>
+            Step past <code className="font-mono text-amber-300">[cap - 1]</code> to observe the seamless loop back to slot <code className="font-mono text-cyan-300">[0]</code>.
           </li>
         </ol>
       </div>
-
-    </div>
+    </section>
   );
 };

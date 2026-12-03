@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import confetti from 'canvas-confetti';
 import { Song, QueueState, DSAMathStep, LogEntry, ActiveTab, PriorityLevel } from './types';
 import { CircularQueue } from './dataStructures/CircularQueue';
@@ -17,13 +17,13 @@ import { DSAModePanel } from './components/DSAModePanel';
 import { Playlist } from './components/Playlist';
 import { StackPanel } from './components/StackPanel';
 import { PriorityQueuePanel } from './components/PriorityQueuePanel';
-import { HashMapSearchPanel } from './components/HashMapSearchPanel';
 import { OperationLog } from './components/OperationLog';
 import { ComplexityPanel } from './components/ComplexityPanel';
 import { AddSongModal } from './components/AddSongModal';
 import { HowItWorksGuide } from './components/HowItWorksGuide';
 import { PresentationModeModal } from './components/PresentationModeModal';
 import { ToastContainer, ToastMessage } from './components/ToastContainer';
+import { MiniPlayerBar } from './components/MiniPlayerBar';
 
 export const App: React.FC = () => {
   // Persistent Singletons / Refs
@@ -32,6 +32,8 @@ export const App: React.FC = () => {
   const stackRef = useRef(new Stack<Song>(20));
   const pqRef = useRef(new PriorityQueue());
   const hashMapRef = useRef(new SongHashMap());
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const demoTimersRef = useRef<number[]>([]);
 
   // Reactive State
   const [activeTab, setActiveTab] = useState<ActiveTab>('player');
@@ -54,38 +56,12 @@ export const App: React.FC = () => {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
 
-  // Initialize Data Structures on mount
-  useEffect(() => {
-    const savedSongs = StorageService.getQueueSongs();
-    const songsToLoad = savedSongs && savedSongs.length > 0 ? savedSongs : SAMPLE_SONGS.slice(0, 8);
-
-    cqRef.current.loadSongs(songsToLoad);
-
-    // Index all sample songs into Hash Map
-    SAMPLE_SONGS.forEach(song => hashMapRef.current.insert(song));
-
-    // Restore history stack
-    const savedHistory = StorageService.getRecentlyPlayed();
-    savedHistory.forEach(s => stackRef.current.push(s));
-
-    updateAllStates();
-
-    const initialCurrent = cqRef.current.getCurrentSong();
-    if (initialCurrent) {
-      setCurrentSong(initialCurrent);
-    }
-
-    addLog('SYSTEM', 'Smart Circular Queue Music Player initialized.', `Capacity: ${cqRef.current.getCapacity()} slots.`);
-  }, []);
-
-  // Synchronize state with data structures
-  const updateAllStates = () => {
+  const updateAllStates = useCallback(() => {
     setQueueState(cqRef.current.getState());
     setQueueArray(cqRef.current.getArray());
-  };
+  }, []);
 
-  // Logging & Toast Helpers
-  const addLog = (
+  const addLog = useCallback((
     type: LogEntry['type'],
     message: string,
     detail?: string,
@@ -100,37 +76,56 @@ export const App: React.FC = () => {
       codeSnippet
     };
     setLogs(prev => [newLog, ...prev.slice(0, 49)]);
-  };
+  }, []);
 
-  const addToast = (type: ToastMessage['type'], title: string, detail?: string) => {
-    const id = `toast-${Date.now()}`;
+  const addToast = useCallback((type: ToastMessage['type'], title: string, detail?: string) => {
+    const id = `toast-${Date.now()}-${Math.random()}`;
     const newToast: ToastMessage = { id, type, title, detail };
-    setToasts(prev => [...prev.slice(-3), newToast]);
-    setTimeout(() => {
+    setToasts(prev => [...prev.slice(-2), newToast]);
+    window.setTimeout(() => {
       setToasts(prev => prev.filter(t => t.id !== id));
-    }, 4500);
-  };
+    }, 4200);
+  }, []);
 
-  // Audio Playback & Auto-Advance On Song End
+  const pushToHistory = useCallback((song: Song) => {
+    stackRef.current.push(song);
+    StorageService.saveRecentlyPlayed(stackRef.current.getRawItems());
+  }, []);
+
+  // Initialize Data Structures on mount
   useEffect(() => {
-    audioService.setOnEnded(() => {
-      if (repeatMode === 'song' && currentSong) {
-        audioService.play(currentSong);
-      } else {
-        handleNext(true);
-      }
-    });
-  }, [currentSong, repeatMode]);
+    const savedSongs = StorageService.getQueueSongs();
+    const songsToLoad = savedSongs && savedSongs.length > 0 ? savedSongs : SAMPLE_SONGS.slice(0, 8);
 
-  // Handle Playback Toggle
-  const handleTogglePlay = () => {
+    cqRef.current.loadSongs(songsToLoad);
+    SAMPLE_SONGS.forEach(song => hashMapRef.current.insert(song));
+    songsToLoad.forEach(song => hashMapRef.current.insert(song));
+
+    const savedHistory = StorageService.getRecentlyPlayed();
+    savedHistory.forEach(s => stackRef.current.push(s));
+
+    updateAllStates();
+
+    const initialCurrent = cqRef.current.getCurrentSong();
+    if (initialCurrent) {
+      setCurrentSong(initialCurrent);
+    }
+
+    addLog('SYSTEM', 'Smart Circular Queue initialized', `Allocated ${cqRef.current.getCapacity()} contiguous array slots.`);
+
+    return () => {
+      demoTimersRef.current.forEach(t => window.clearTimeout(t));
+    };
+  }, [addLog, updateAllStates]);
+
+  const handleTogglePlay = useCallback(() => {
     if (!currentSong) {
       const first = cqRef.current.getCurrentSong();
       if (first) {
         setCurrentSong(first);
         audioService.play(first);
         setIsPlaying(true);
-        stackRef.current.push(first);
+        pushToHistory(first);
       }
       return;
     }
@@ -138,62 +133,64 @@ export const App: React.FC = () => {
     if (isPlaying) {
       audioService.pause();
       setIsPlaying(false);
-      addLog('TRAVERSAL', `Paused playback`, `Song: "${currentSong.title}"`);
+      addLog('TRAVERSAL', 'Playback paused', `Track: "${currentSong.title}"`);
     } else {
       audioService.play(currentSong);
       setIsPlaying(true);
-      stackRef.current.push(currentSong);
-      addLog('TRAVERSAL', `Started playback`, `Song: "${currentSong.title}"`);
+      pushToHistory(currentSong);
+      addLog('TRAVERSAL', 'Playback resumed', `Track: "${currentSong.title}"`);
     }
-  };
+  }, [addLog, audioService, currentSong, isPlaying, pushToHistory]);
 
-  // Handle NEXT operation (Priority Queue -> Circular Queue (curr + 1) % cap)
-  const handleNext = (autoTriggered: boolean = false) => {
-    // 1. Check Priority Queue first! High Priority songs override standard queue order
+  const handleNext = useCallback((autoTriggered: boolean = false) => {
+    // 1. Check Priority Queue first
     const priorityItem = pqRef.current.dequeue();
     if (priorityItem) {
       const pSong = priorityItem.song;
       setCurrentSong(pSong);
       audioService.play(pSong);
       setIsPlaying(true);
-      stackRef.current.push(pSong);
+      pushToHistory(pSong);
 
       addLog(
         'PRIORITY',
-        `⚡ Played High Priority Song`,
-        `"${pSong.title}" preempted normal circular queue order.`,
+        `Preempted queue with High Priority track`,
+        `"${pSong.title}" dequeued ahead of circular order.`,
         `priorityQueue.dequeue() -> "${pSong.title}"`
       );
-      addToast('priority', 'Playing High Priority Song', `"${pSong.title}" from Priority Queue`);
+      addToast('priority', 'Playing Priority Track', `"${pSong.title}" from Priority Queue`);
       updateAllStates();
       return;
     }
 
     // 2. Normal Circular Queue Traversal
+    const prevIdx = cqRef.current.getCurrentIndex();
     const res = cqRef.current.next();
     if (res.nextSong) {
       setCurrentSong(res.nextSong);
       if (isPlaying || autoTriggered) {
         audioService.play(res.nextSong);
         setIsPlaying(true);
+      } else {
+        audioService.resetTime();
       }
 
-      stackRef.current.push(res.nextSong);
+      pushToHistory(res.nextSong);
 
       const mathStep: DSAMathStep = {
         operation: res.wrapped ? 'WRAP_AROUND' : 'NEXT',
-        formula: `nextIndex = (currentIndex + 1) % capacity`,
-        variables: { currentIndex: cqRef.current.getCurrentIndex(), capacity: cqRef.current.getCapacity() },
+        formula: `(${prevIdx} + 1) % ${cqRef.current.getCapacity()} = ${res.nextIndex}`,
+        variables: { currentIndex: prevIdx, capacity: cqRef.current.getCapacity() },
         resultIndex: res.nextIndex,
         description: res.wrapped
-          ? `Queue wrapped around from last slot back to index #${res.nextIndex}!`
-          : `Advanced to index #${res.nextIndex} using index arithmetic.`
+          ? `Wrapped from slot #${prevIdx} back to slot #${res.nextIndex} via modulo arithmetic.`
+          : `Stepped forward from slot #${prevIdx} to slot #${res.nextIndex} in O(1) time.`
       };
       setLastMathStep(mathStep);
 
       addLog(
-        res.wrapped ? 'TRAVERSAL' : 'TRAVERSAL',
-        res.wrapped ? `🔄 WRAP-AROUND! Next index wrapped to #${res.nextIndex}` : `✓ NEXT → Index #${res.nextIndex}`,
+        'TRAVERSAL',
+        res.wrapped ? `WRAP-AROUND -> Slot #${res.nextIndex}` : `NEXT -> Slot #${res.nextIndex}`,
         `Now Playing: "${res.nextSong.title}" by ${res.nextSong.artist}`,
         `nextIndex = ${res.formula}`
       );
@@ -201,53 +198,65 @@ export const App: React.FC = () => {
       if (res.wrapped) {
         addToast(
           'wrap',
-          'Queue wrapped around → returning to first song',
-          `Index wrapped to #0. Continuous circular playback demonstrated!`
+          'Queue Wrapped Around -> Index #0',
+          `Modulo arithmetic looped seamlessly from slot #${prevIdx} to #${res.nextIndex}.`
         );
-        // Trigger celebratory confetti for Viva wrap-around wow moment!
-        confetti({ particleCount: 60, spread: 70, origin: { y: 0.7 } });
+        confetti({ particleCount: 55, spread: 68, origin: { y: 0.72 } });
       }
 
       updateAllStates();
     }
-  };
+  }, [addLog, addToast, audioService, isPlaying, pushToHistory, updateAllStates]);
 
-  // Handle PREVIOUS operation ((curr - 1 + cap) % cap)
-  const handlePrevious = () => {
+  const handlePrevious = useCallback(() => {
+    const prevIdx = cqRef.current.getCurrentIndex();
     const res = cqRef.current.previous();
     if (res.prevSong) {
       setCurrentSong(res.prevSong);
       if (isPlaying) {
         audioService.play(res.prevSong);
+      } else {
+        audioService.resetTime();
       }
 
-      stackRef.current.push(res.prevSong);
+      pushToHistory(res.prevSong);
 
       const mathStep: DSAMathStep = {
         operation: 'PREVIOUS',
-        formula: `prevIndex = (currentIndex - 1 + capacity) % capacity`,
-        variables: { currentIndex: cqRef.current.getCurrentIndex(), capacity: cqRef.current.getCapacity() },
+        formula: `(${prevIdx} - 1 + ${cqRef.current.getCapacity()}) % ${cqRef.current.getCapacity()} = ${res.prevIndex}`,
+        variables: { currentIndex: prevIdx, capacity: cqRef.current.getCapacity() },
         resultIndex: res.prevIndex,
-        description: `Moved backward to index #${res.prevIndex}.`
+        description: `Stepped backward from slot #${prevIdx} to slot #${res.prevIndex}.`
       };
       setLastMathStep(mathStep);
 
       addLog(
         'TRAVERSAL',
-        `✓ PREVIOUS → Index #${res.prevIndex}`,
+        `PREVIOUS -> Slot #${res.prevIndex}`,
         `Now Playing: "${res.prevSong.title}"`,
         `prevIndex = ${res.formula}`
       );
 
       updateAllStates();
     }
-  };
+  }, [addLog, audioService, isPlaying, pushToHistory, updateAllStates]);
 
-  // Enqueue Song
-  const handleEnqueue = (song: Song, priority: PriorityLevel = 'NORMAL') => {
+  // Audio Auto-Advance On Song End
+  useEffect(() => {
+    audioService.setOnEnded(() => {
+      if (repeatMode === 'song' && currentSong) {
+        audioService.resetTime();
+        audioService.play(currentSong);
+      } else {
+        handleNext(true);
+      }
+    });
+  }, [audioService, currentSong, handleNext, repeatMode]);
+
+  const handleEnqueue = useCallback((song: Song, priority: PriorityLevel = 'NORMAL') => {
     if (priority === 'HIGH') {
       pqRef.current.enqueue(song, 'HIGH');
-      addLog('PRIORITY', `⚡ Enqueued to High Priority Queue`, `Song: "${song.title}"`);
+      addLog('PRIORITY', `Enqueued High Priority track`, `Song: "${song.title}"`, `priorityQueue.enqueue("${song.title}", HIGH)`);
       addToast('priority', 'Added to Priority Queue', `"${song.title}" will play next`);
     } else {
       const res = cqRef.current.enqueue(song);
@@ -255,33 +264,62 @@ export const App: React.FC = () => {
         hashMapRef.current.insert(song);
         StorageService.saveQueueSongs(cqRef.current.getActiveQueue().map(i => i.song));
 
+        if (!currentSong) {
+          setCurrentSong(song);
+        }
+
         addLog(
           'ENQUEUE',
-          `✓ ENQUEUE → "${song.title}" at Index #${res.index}`,
-          `Rear updated to #${res.index}, Queue Size: ${cqRef.current.getSize()}/${cqRef.current.getCapacity()}`,
-          `rear = (rear + 1) % capacity`
+          `ENQUEUE "${song.title}" -> Slot #${res.index}`,
+          `Rear pointer moved to #${res.index} (${cqRef.current.getSize()}/${cqRef.current.getCapacity()} filled)`,
+          `rear = (rear + 1) % ${cqRef.current.getCapacity()} -> ${res.index}`
         );
-        addToast('enqueue', 'Song Enqueued to Circular Queue', `"${song.title}" placed at index #${res.index}`);
+        addToast('enqueue', 'Enqueued to Circular Queue', `"${song.title}" placed at slot #${res.index}`);
       } else {
-        addToast('info', 'Circular Queue Full', `Cannot enqueue. Maximum capacity (${cqRef.current.getCapacity()}) reached.`);
+        addToast('info', 'Circular Queue Full', `Capacity (${cqRef.current.getCapacity()} slots) reached. Dequeue a song first.`);
       }
     }
 
     updateAllStates();
-  };
+  }, [addLog, addToast, currentSong, updateAllStates]);
 
-  // Dequeue / Remove Song
-  const handleRemoveSong = (index: number) => {
+  const handleDequeueFront = useCallback(() => {
+    const res = cqRef.current.dequeue();
+    if (res.song) {
+      StorageService.saveQueueSongs(cqRef.current.getActiveQueue().map(i => i.song));
+      addLog(
+        'DEQUEUE',
+        `DEQUEUE FRONT -> Removed "${res.song.title}" from Slot #${res.dequeuedIndex}`,
+        `Front pointer advanced to #${cqRef.current.getFront()} (${cqRef.current.getSize()}/${cqRef.current.getCapacity()} filled)`,
+        `front = (front + 1) % ${cqRef.current.getCapacity()}`
+      );
+      addToast('dequeue', 'Dequeued Front Song', `Removed "${res.song.title}" from slot #${res.dequeuedIndex}`);
+
+      if (cqRef.current.isEmpty()) {
+        setCurrentSong(null);
+        audioService.pause();
+        setIsPlaying(false);
+      } else {
+        const curr = cqRef.current.getCurrentSong();
+        if (curr) setCurrentSong(curr);
+      }
+      updateAllStates();
+    } else {
+      addToast('info', 'Circular Queue Empty', 'Nothing to dequeue.');
+    }
+  }, [addLog, addToast, audioService, updateAllStates]);
+
+  const handleRemoveSong = useCallback((index: number) => {
     const res = cqRef.current.removeAtIndex(index);
     if (res.success && res.song) {
       StorageService.saveQueueSongs(cqRef.current.getActiveQueue().map(i => i.song));
 
       addLog(
         'DEQUEUE',
-        `✓ DEQUEUE / REMOVE → "${res.song.title}" from Index #${index}`,
-        `Queue Size updated to ${cqRef.current.getSize()}/${cqRef.current.getCapacity()}`
+        `Removed "${res.song.title}" from Slot #${index}`,
+        `Queue Size: ${cqRef.current.getSize()}/${cqRef.current.getCapacity()}`
       );
-      addToast('dequeue', 'Song Dequeued', `Removed "${res.song.title}" from slot #${index}`);
+      addToast('dequeue', 'Song Removed', `Cleared "${res.song.title}" from slot #${index}`);
 
       if (cqRef.current.isEmpty()) {
         setCurrentSong(null);
@@ -293,88 +331,108 @@ export const App: React.FC = () => {
       }
     }
     updateAllStates();
-  };
+  }, [addLog, addToast, audioService, updateAllStates]);
 
-  // Jump directly to node index
-  const handleSelectNode = (index: number) => {
+  const handleSelectNode = useCallback((index: number) => {
     if (cqRef.current.setCurrentIndex(index)) {
       const song = cqRef.current.getCurrentSong();
       if (song) {
         setCurrentSong(song);
         audioService.play(song);
         setIsPlaying(true);
-        stackRef.current.push(song);
-        addLog('TRAVERSAL', `Jumped to Index #${index}`, `Now Playing: "${song.title}"`);
+        pushToHistory(song);
+        addLog('TRAVERSAL', `Selected Slot #${index}`, `Now Playing: "${song.title}"`);
       }
       updateAllStates();
     }
-  };
+  }, [addLog, audioService, pushToHistory, updateAllStates]);
 
-  // Shuffle Queue
-  const handleShuffle = () => {
+  const handleShuffle = useCallback(() => {
     cqRef.current.shuffleActive();
-    setIsShuffle(!isShuffle);
-    addLog('SYSTEM', '🔀 Circular Queue Shuffled', 'Circular Queue integrity preserved — playback order randomized.');
-    addToast('info', 'Circular Queue Shuffled', 'Playback order randomized while preserving circular structure.');
+    const curr = cqRef.current.getCurrentSong();
+    if (curr) setCurrentSong(curr);
+    setIsShuffle(prev => !prev);
+    addLog('SYSTEM', 'Circular Queue shuffled', 'Fisher-Yates shuffle applied across active slots.');
+    addToast('info', 'Queue Shuffled', 'Track order randomized inside existing ring slots.');
     updateAllStates();
-  };
+  }, [addLog, addToast, updateAllStates]);
 
-  // Capacity Resize
-  const handleResizeCapacity = (newCap: number) => {
+  const handleResizeCapacity = useCallback((newCap: number) => {
     if (cqRef.current.resizeCapacity(newCap)) {
       StorageService.saveCapacity(newCap);
-      addLog('SYSTEM', `Capacity Resized to ${newCap}`, `1D Array memory expanded to ${newCap} slots.`);
-      addToast('info', 'Capacity Updated', `Circular Queue capacity changed to ${newCap}`);
+      addLog('SYSTEM', `Capacity resized to ${newCap}`, `Reallocated 1D array buffer to ${newCap} slots.`);
+      addToast('info', 'Buffer Resized', `Circular Queue capacity updated to ${newCap} slots.`);
       updateAllStates();
     }
-  };
+  }, [addLog, addToast, updateAllStates]);
 
-  // Toggle Favorite
-  const handleToggleFavorite = (song: Song) => {
+  const handleToggleFavorite = useCallback((song: Song) => {
     setFavoriteIds(prev => {
       const exists = prev.includes(song.id);
       const updated = exists ? prev.filter(id => id !== song.id) : [...prev, song.id];
       StorageService.saveFavorites(updated);
-      addToast('favorite', exists ? 'Removed from Favorites' : 'Added to Favorites', song.title);
+      addToast('favorite', exists ? 'Removed from Favorites' : 'Saved to Favorites', song.title);
       return updated;
     });
-  };
+  }, [addToast]);
 
-  // Run College Presentation Demo Flow Sequence
-  const handleRunDemoFlow = () => {
-    addToast('wrap', '🎓 Starting College Presentation Demo Flow!', 'Auto-executing circular queue traversal...');
+  const handleRunDemoFlow = useCallback(() => {
+    demoTimersRef.current.forEach(t => window.clearTimeout(t));
+    demoTimersRef.current = [];
 
-    // Load standard 4 demo songs
-    cqRef.current.resizeCapacity(8);
+    addToast('wrap', 'Starting Viva Demo Sequence', 'Loading 4 tracks and stepping to demonstrate wrap-around.');
+    setActiveTab('player');
+    setIsDsaMode(true);
+
+    cqRef.current.resizeCapacity(4);
+    StorageService.saveCapacity(4);
     cqRef.current.loadSongs(SAMPLE_SONGS.slice(0, 4));
     updateAllStates();
 
-    // Step 1: Select first song
     handleSelectNode(0);
 
-    // Step 2: Step Next twice
-    setTimeout(() => handleNext(true), 1200);
-    setTimeout(() => handleNext(true), 2400);
-
-    // Step 3: Step Next -> WRAP AROUND!
-    setTimeout(() => {
-      handleNext(true);
-      setIsVivaMode(true);
-    }, 3600);
-  };
+    demoTimersRef.current.push(
+      window.setTimeout(() => handleNext(true), 1100),
+      window.setTimeout(() => handleNext(true), 2200),
+      window.setTimeout(() => handleNext(true), 3300),
+      window.setTimeout(() => {
+        handleNext(true); // Index 3 -> 0 WRAP-AROUND!
+        setIsVivaMode(true);
+      }, 4400)
+    );
+  }, [addToast, handleNext, handleSelectNode, updateAllStates]);
 
   // Hash Search Results
   const searchResult = useMemo(() => {
-    if (!searchQuery) return null;
+    if (!searchQuery.trim()) return null;
     return hashMapRef.current.search(searchQuery);
   }, [searchQuery]);
 
-  // Keyboard Shortcuts Handler
+  // Keyboard Shortcuts
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (['INPUT', 'TEXTAREA'].includes((e.target as HTMLElement).tagName)) return;
+      const target = e.target as HTMLElement;
+      const isInput = ['INPUT', 'TEXTAREA'].includes(target.tagName);
 
-      if (e.code === 'Space') {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (e.key === 'Escape') {
+        if (searchQuery) setSearchQuery('');
+        if (isAddModalOpen) setIsAddModalOpen(false);
+        if (isVivaMode) setIsVivaMode(false);
+        return;
+      }
+
+      if (isInput) return;
+
+      if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+      } else if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
       } else if (e.code === 'ArrowRight') {
@@ -383,23 +441,32 @@ export const App: React.FC = () => {
       } else if (e.code === 'ArrowLeft') {
         e.preventDefault();
         handlePrevious();
-      } else if (e.code === 'KeyD') {
+      } else if (e.key.toLowerCase() === 'd') {
         setIsDsaMode(prev => !prev);
-      } else if (e.code === 'KeyP') {
+      } else if (e.key.toLowerCase() === 'p') {
         setIsVivaMode(prev => !prev);
-      } else if (e.code === 'KeyF' && currentSong) {
+      } else if (e.key.toLowerCase() === 'f' && currentSong) {
         handleToggleFavorite(currentSong);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [currentSong, isPlaying]);
+  }, [currentSong, handleNext, handlePrevious, handleToggleFavorite, handleTogglePlay, isAddModalOpen, isVivaMode, searchQuery]);
 
   return (
-    <div className="min-h-screen bg-[#080c14] text-slate-100 flex flex-col font-sans selection:bg-cyan-500 selection:text-black">
+    <div className="relative min-h-screen bg-[#07090f] bg-studio-grid text-slate-100 flex flex-col selection:bg-cyan-400/30 selection:text-cyan-100">
+      {/* Subtle Ambient Background Aura reacting to current track */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden z-0">
+        <div
+          className={`absolute -top-48 left-1/4 w-[620px] h-[620px] rounded-full bg-gradient-to-br ${
+            currentSong?.artworkGradient || 'from-cyan-500/20 via-blue-600/10 to-transparent'
+          } opacity-[0.14] blur-[140px] transition-all duration-1000`}
+        />
+        <div className="absolute -bottom-48 right-1/5 w-[520px] h-[520px] rounded-full bg-indigo-600/10 blur-[140px]" />
+      </div>
 
-      {/* Top Navigation */}
+      {/* Top Studio Navbar with Floating Hash Search Popover */}
       <Navbar
         queueState={queueState}
         isDsaMode={isDsaMode}
@@ -408,14 +475,32 @@ export const App: React.FC = () => {
         setIsVivaMode={setIsVivaMode}
         searchQuery={searchQuery}
         setSearchQuery={setSearchQuery}
+        searchResult={searchResult}
+        searchInputRef={searchInputRef}
+        onPlaySearchSong={song => {
+          const res = cqRef.current.enqueue(song);
+          if (res.success) {
+            handleSelectNode(res.index);
+          } else {
+            setCurrentSong(song);
+            audioService.play(song);
+            setIsPlaying(true);
+            pushToHistory(song);
+            addToast('info', 'Playing from Library', `Queue full — playing "${song.title}" directly.`);
+          }
+          setSearchQuery('');
+        }}
+        onEnqueueSearchSong={song => {
+          handleEnqueue(song, 'NORMAL');
+          setSearchQuery('');
+        }}
         onOpenAddModal={() => setIsAddModalOpen(true)}
         onRunDemoFlow={handleRunDemoFlow}
       />
 
-      {/* Main Grid Content */}
-      <div className="flex-1 flex flex-col lg:flex-row w-full max-w-[1600px] mx-auto p-4 lg:p-6 gap-6">
-
-        {/* Left Sidebar Menu */}
+      {/* Main Workspace */}
+      <div className="relative z-10 flex-1 flex flex-col lg:flex-row w-full max-w-[1600px] mx-auto px-4 sm:px-6 py-5 gap-6">
+        {/* Left Navigation & Memory Telemetry Rail */}
         <Sidebar
           activeTab={activeTab}
           setActiveTab={setActiveTab}
@@ -425,27 +510,9 @@ export const App: React.FC = () => {
           priorityCount={pqRef.current.size()}
         />
 
-        {/* Main Central View Dashboard */}
-        <main className="flex-1 flex flex-col space-y-6 min-w-0">
-
-          {/* Hash Map Search Panel (if search query active) */}
-          {searchQuery && (
-            <HashMapSearchPanel
-              searchResult={searchResult}
-              onPlaySong={song => {
-                cqRef.current.enqueue(song);
-                const idx = cqRef.current.getRear();
-                handleSelectNode(idx);
-                setSearchQuery('');
-              }}
-              onEnqueueSong={song => {
-                handleEnqueue(song, 'NORMAL');
-                setSearchQuery('');
-              }}
-            />
-          )}
-
-          {/* DSA Mode Educational Overview */}
+        {/* Central Content Stage */}
+        <main className={`flex-1 flex flex-col gap-6 min-w-0 ${activeTab !== 'player' && currentSong ? 'pb-24' : 'pb-6'}`}>
+          {/* Collapsible DSA Memory Tape Inspector */}
           {isDsaMode && (
             <DSAModePanel
               queueArray={queueArray}
@@ -456,45 +523,54 @@ export const App: React.FC = () => {
             />
           )}
 
-          {/* View Tab Routing */}
+          {/* Player & Circular Ring Tab */}
           {activeTab === 'player' && (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              {/* Music Player Hero (7 cols) */}
-              <div className="lg:col-span-6 xl:col-span-5">
-                <MusicPlayer
-                  currentSong={currentSong}
-                  isPlaying={isPlaying}
-                  onTogglePlay={handleTogglePlay}
-                  onNext={() => handleNext()}
-                  onPrevious={handlePrevious}
-                  isShuffle={isShuffle}
-                  onToggleShuffle={handleShuffle}
-                  repeatMode={repeatMode}
-                  onCycleRepeat={() => {
-                    const modes: ('off' | 'song' | 'queue')[] = ['off', 'song', 'queue'];
-                    const nextMode = modes[(modes.indexOf(repeatMode) + 1) % modes.length];
-                    setRepeatMode(nextMode);
-                  }}
-                  isFavorite={currentSong ? favoriteIds.includes(currentSong.id) : false}
-                  onToggleFavorite={handleToggleFavorite}
-                  onPlayNext={song => handleEnqueue(song, 'HIGH')}
-                  audioService={audioService}
-                  queueState={queueState}
-                />
+            <>
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                <div className="xl:col-span-5 flex">
+                  <MusicPlayer
+                    currentSong={currentSong}
+                    isPlaying={isPlaying}
+                    onTogglePlay={handleTogglePlay}
+                    onNext={() => handleNext()}
+                    onPrevious={handlePrevious}
+                    isShuffle={isShuffle}
+                    onToggleShuffle={handleShuffle}
+                    repeatMode={repeatMode}
+                    onCycleRepeat={() => {
+                      const modes: ('off' | 'song' | 'queue')[] = ['off', 'song', 'queue'];
+                      const nextMode = modes[(modes.indexOf(repeatMode) + 1) % modes.length];
+                      setRepeatMode(nextMode);
+                    }}
+                    isFavorite={currentSong ? favoriteIds.includes(currentSong.id) : false}
+                    onToggleFavorite={handleToggleFavorite}
+                    onPlayNext={song => handleEnqueue(song, 'HIGH')}
+                    audioService={audioService}
+                    queueState={queueState}
+                  />
+                </div>
+
+                <div className="xl:col-span-7 flex">
+                  <CircularQueueVisualizer
+                    queueArray={queueArray}
+                    queueState={queueState}
+                    currentSong={currentSong}
+                    isPlaying={isPlaying}
+                    lastMathStep={lastMathStep}
+                    onSelectNode={handleSelectNode}
+                    onRemoveNode={handleRemoveSong}
+                    onPlayNextNode={song => handleEnqueue(song, 'HIGH')}
+                    onDequeueFront={handleDequeueFront}
+                    onOpenAddModal={() => setIsAddModalOpen(true)}
+                  />
+                </div>
               </div>
 
-              {/* Circular Queue Centerpiece Visualizer (5 cols) */}
-              <div className="lg:col-span-6 xl:col-span-7">
-                <CircularQueueVisualizer
-                  queueArray={queueArray}
-                  queueState={queueState}
-                  currentSong={currentSong}
-                  onSelectNode={handleSelectNode}
-                  onRemoveNode={handleRemoveSong}
-                  onPlayNextNode={song => handleEnqueue(song, 'HIGH')}
-                />
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <OperationLog logs={logs} onClearLogs={() => setLogs([])} />
+                <ComplexityPanel />
               </div>
-            </div>
+            </>
           )}
 
           {activeTab === 'playlist' && (
@@ -503,6 +579,7 @@ export const App: React.FC = () => {
               queueState={queueState}
               onSelectSong={handleSelectNode}
               onRemoveSong={handleRemoveSong}
+              onDequeueFront={handleDequeueFront}
               onPlayNext={song => handleEnqueue(song, 'HIGH')}
               onToggleFavorite={handleToggleFavorite}
               favoriteIds={favoriteIds}
@@ -514,18 +591,29 @@ export const App: React.FC = () => {
             <StackPanel
               stack={stackRef.current}
               onPlaySong={song => {
-                cqRef.current.enqueue(song);
-                const idx = cqRef.current.getRear();
-                handleSelectNode(idx);
+                const res = cqRef.current.enqueue(song);
+                if (res.success) {
+                  handleSelectNode(res.index);
+                } else {
+                  setCurrentSong(song);
+                  audioService.play(song);
+                  setIsPlaying(true);
+                  pushToHistory(song);
+                  addToast('info', 'Playing from History', `Queue full — playing "${song.title}" directly.`);
+                }
               }}
               onPopStack={() => {
-                stackRef.current.pop();
+                const popped = stackRef.current.pop();
+                StorageService.saveRecentlyPlayed(stackRef.current.getRawItems());
                 updateAllStates();
-                addToast('info', 'Popped Top Song from History Stack');
+                addLog('STACK', 'Popped top track from History Stack', popped ? `Removed "${popped.title}"` : undefined, 'historyStack.pop()');
+                addToast('info', 'Popped History Stack', popped ? `Removed "${popped.title}"` : undefined);
               }}
               onClearStack={() => {
                 stackRef.current.clear();
+                StorageService.saveRecentlyPlayed([]);
                 updateAllStates();
+                addLog('STACK', 'Cleared History Stack', undefined, 'historyStack.clear()');
               }}
             />
           )}
@@ -534,10 +622,12 @@ export const App: React.FC = () => {
             <PriorityQueuePanel
               priorityQueue={pqRef.current}
               onPlaySong={song => {
+                pqRef.current.remove(song.id);
                 setCurrentSong(song);
                 audioService.play(song);
                 setIsPlaying(true);
-                stackRef.current.push(song);
+                pushToHistory(song);
+                updateAllStates();
               }}
               onRemovePriority={id => {
                 pqRef.current.remove(id);
@@ -556,27 +646,30 @@ export const App: React.FC = () => {
           {activeTab === 'guide' && (
             <HowItWorksGuide onRunDemoFlow={handleRunDemoFlow} />
           )}
-
-          {/* Bottom Shared Panels for Player Tab */}
-          {activeTab === 'player' && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <OperationLog logs={logs} onClearLogs={() => setLogs([])} />
-              <ComplexityPanel />
-            </div>
-          )}
-
         </main>
       </div>
 
-      {/* Add Song Modal */}
+      {/* Persistent Mini-Player when navigating away from Player view */}
+      {activeTab !== 'player' && currentSong && (
+        <MiniPlayerBar
+          currentSong={currentSong}
+          isPlaying={isPlaying}
+          queueState={queueState}
+          onTogglePlay={handleTogglePlay}
+          onNext={() => handleNext()}
+          onPrevious={handlePrevious}
+          onOpenPlayer={() => setActiveTab('player')}
+        />
+      )}
+
+      {/* Modals */}
       <AddSongModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
         onEnqueue={handleEnqueue}
-        onAddFavorite={handleToggleFavorite}
+        queueFull={queueState.size >= queueState.capacity}
       />
 
-      {/* Presentation Mode Viva Overlay */}
       <PresentationModeModal
         isOpen={isVivaMode}
         onClose={() => setIsVivaMode(false)}
@@ -589,9 +682,8 @@ export const App: React.FC = () => {
         isPlaying={isPlaying}
       />
 
-      {/* Dynamic Toast Notifications */}
+      {/* Toast Notifications */}
       <ToastContainer toasts={toasts} onDismiss={id => setToasts(prev => prev.filter(t => t.id !== id))} />
-
     </div>
   );
 };

@@ -1,5 +1,5 @@
 import React from 'react';
-import { RotateCw, CheckCircle2, AlertCircle, Info, Zap } from 'lucide-react';
+import { RotateCw, CheckCircle2, Info, Zap, X } from 'lucide-react';
 
 export interface ToastMessage {
   id: string;
@@ -15,43 +15,54 @@ interface ToastContainerProps {
 
 export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismiss }) => {
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex flex-col space-y-2 max-w-sm w-full pointer-events-none">
+    <div className="fixed top-20 right-5 z-50 flex flex-col gap-2 max-w-sm w-[calc(100%-2.5rem)] pointer-events-none">
       {toasts.map(t => {
         const isWrap = t.type === 'wrap';
         return (
           <div
             key={t.id}
             onClick={() => onDismiss(t.id)}
-            className={`pointer-events-auto flex items-start space-x-3 p-3.5 rounded-2xl border shadow-xl backdrop-blur-xl transition-all animate-in slide-in-from-bottom-5 duration-300 cursor-pointer ${
+            className={`pointer-events-auto flex items-start gap-3 p-3.5 rounded-2xl border shadow-2xl backdrop-blur-xl animate-toast-in cursor-pointer ${
               isWrap
-                ? 'bg-amber-950/90 text-amber-200 border-amber-500/80 shadow-amber-500/20 ring-2 ring-amber-500/50'
+                ? 'bg-amber-950/90 text-amber-100 border-amber-400/50'
                 : t.type === 'enqueue'
-                ? 'bg-cyan-950/90 text-cyan-200 border-cyan-500/60 shadow-cyan-500/10'
+                ? 'bg-cyan-950/90 text-cyan-100 border-cyan-400/40'
                 : t.type === 'priority'
-                ? 'bg-purple-950/90 text-purple-200 border-purple-500/60'
-                : 'bg-slate-900/90 text-slate-100 border-slate-800'
+                ? 'bg-amber-950/85 text-amber-100 border-amber-500/40'
+                : 'bg-slate-900/95 text-slate-100 border-white/[0.1]'
             }`}
           >
             <div className="shrink-0 mt-0.5">
               {isWrap ? (
-                <RotateCw className="w-5 h-5 text-amber-400 animate-spin-slow" />
+                <RotateCw className="w-4 h-4 text-amber-300" />
               ) : t.type === 'enqueue' ? (
-                <CheckCircle2 className="w-5 h-5 text-cyan-400" />
+                <CheckCircle2 className="w-4 h-4 text-cyan-300" />
               ) : t.type === 'priority' ? (
-                <Zap className="w-5 h-5 text-purple-400" />
+                <Zap className="w-4 h-4 text-amber-300" />
               ) : (
-                <Info className="w-5 h-5 text-blue-400" />
+                <Info className="w-4 h-4 text-cyan-300" />
               )}
             </div>
 
-            <div className="flex-1 text-xs font-mono">
-              <h5 className="font-bold leading-snug">{t.title}</h5>
+            <div className="flex-1 min-w-0">
+              <h5 className="text-xs font-semibold leading-snug">{t.title}</h5>
               {t.detail && (
-                <p className="text-[11px] opacity-80 mt-0.5 leading-tight font-sans">
+                <p className="text-[11px] opacity-80 mt-0.5 leading-tight">
                   {t.detail}
                 </p>
               )}
             </div>
+
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onDismiss(t.id);
+              }}
+              className="text-slate-400 hover:text-white shrink-0"
+              aria-label="Dismiss notification"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
         );
       })}
